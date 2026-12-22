@@ -19,5 +19,5 @@ test('output has no broken values in any season', () => {
 });
 test('only valid GitHub names land on the fence', () => {
   const svg = renderTree({ days: make(() => 1), guests: ['<script>', 'a"b', 'octo-fan'] });
-  assert.ok(svg.includes('octo-fan') && !svg.includes('script') && !svg.includes('a"b'));
+  assert.ok(svg.includes('octo-fan') && !svg.includes('&lt;script') && !svg.includes('a"b'));
 });

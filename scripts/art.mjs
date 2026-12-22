@@ -23,11 +23,27 @@ const LEAVES = {
   },
 };
 const UI = {
-  dark: { wood: ['#c99a6b', '#9a6b43', '#6b4a30'], ink: '#e6edf3', dim: '#8b949e', sky: '#f2cc60', robot: '#58a6ff' },
-  light: { wood: ['#a9744a', '#7d5130', '#553520'], ink: '#1f2328', dim: '#59636e', sky: '#d4900a', robot: '#0969da' },
+  dark: { wood: ['#c99a6b', '#9a6b43', '#6b4a30'], ink: '#e6edf3', dim: '#8b949e', sky: '#f2cc60' },
+  light: { wood: ['#a9744a', '#7d5130', '#553520'], ink: '#1f2328', dim: '#59636e', sky: '#d4900a' },
 };
 const LIGHTS = ['#ff5c5c', '#ffd23f', '#4ade80', '#60a5fa', '#f472b6'];
 const AIR = { winter: '*.+*', spring: "'`,.", summer: '..*.', autumn: '%&,"' };
+
+const OWL = ['Hey, Mathijs here!', 'I push code and', 'this tree grows', '(no pressure...)'];
+// At most 18 characters a line, 3 lines.
+const SHOUTS = [
+  ['Your spot?'],
+  ['Do I think, or', 'just autocomplete?'],
+  ['If a bot falls in', 'a forest, does it', 'write a log?'],
+  ['Click me and land', 'next to me!'],
+  ['I was trained.', 'You were raised.', 'Same thing?'],
+  ['You ask, I answer.', 'Who is learning?'],
+  ['Maybe the prompt', 'was inside you', 'all along.'],
+];
+// The last slot has no shout: the red bird flies a lap instead.
+const SLOT = 4.5, ARRIVE = 3.2, SLOTS = SHOUTS.length + 1, CYCLE = SLOT * SLOTS;
+const lapAt = (f) => ((SLOTS - 1 + f) / SLOTS * 100).toFixed(2) + '%';
+const flaps = (a, b) => Array.from({ length: 24 }, (_, i) => `${lapAt(0.1 + i / 30)}{opacity:${i % 2 ? b : a}}`).join('') + `${lapAt(0.92)},to{opacity:${b}}`;
 
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const f1 = (n) => +n.toFixed(1);
@@ -38,6 +54,10 @@ const glyphs = (cells, fill, cls = '') =>
     : '';
 const block = (lines, x, y, fill, cls) =>
   glyphs(lines.flatMap((l, r) => [...l].map((ch, i) => ({ ch, x: x + i * CW, y: y + r * CH })).filter((c) => c.ch !== ' ')), fill, cls);
+
+const balloon = (lines, x, y, w, lh, tail, size) =>
+  `<path d="${tail}" fill="#fff" stroke="#afb8c1" stroke-linejoin="round"/><rect x="${x}" y="${y}" width="${w}" height="${lines.length * lh + 14}" rx="9" fill="#fff" stroke="#afb8c1"/><path d="${tail}" fill="#fff"/>` +
+  lines.map((l, i) => `<text style="font-size:${size}px" fill="#1f2328" x="${x + 10}" y="${y + 6 + lh * (i + 0.8)}">${esc(l)}</text>`).join('');
 
 const weeksOf = (days) => {
   const weeks = [];
@@ -144,19 +164,15 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
   const soil = [0, 1, 2].map(() => []);
   for (let c = 1; c < 109; c++) for (let r = 0; r < 2; r++) if (r === 0 || rand() < 0.45) soil[Math.floor(rand() * 3)].push({ ch: turf[Math.floor(rand() * 7)], x: c * CW, y: GROUND + CH * (r + 1) });
   soil.forEach((s, i) => out.push(glyphs(s, leaf[i + 1])));
-  const sign = ['Hey, Mathijs here!', 'I push code and', 'this tree grows', '(no pressure...)'];
-  out.push(block([`.${'-'.repeat(20)}.`, ...sign.map(() => `|${' '.repeat(20)}|`), "'--------.--.--------'", '         |  |', '         |  |'], 24, GROUND - 7 * CH, ui.wood[0]));
-  out.push(block(sign, 40, GROUND - 6 * CH, ui.ink));
-  out.push(`<g class="walk"><g class="hop">${block([' [o_o]', '/|___|\\', '  d b'], 0, GROUND - 2 * CH, ui.robot, 'b')}</g></g>`);
 
-  // Visitors: the newest one flies in.
+  // Visitors: the newest one flies in. The red bird keeps the first spot.
   const birds = guests.filter((g) => GUEST.test(g)).slice(-4);
-  const fx = 672, fy = GROUND - 3 * CH;
-  out.push(block(['=|====|====|====|====|==', ' |    |    |    |    |', '=|====|====|====|====|==', ' |    |    |    |    |'], fx, fy, ui.wood[1]));
-  (birds.length ? birds : ['your spot?']).forEach((g, i, all) => {
-    const x = fx + 8 + i * 44, y = fy - CH;
+  const fx = 640, fy = GROUND - 3 * CH, rail = '=|' + '====|'.repeat(5) + '==', posts = ' |' + '    |'.repeat(5);
+  out.push(block([rail, posts, rail, posts], fx, fy, ui.wood[1]));
+  birds.forEach((g, i) => {
+    const x = fx + 52 + i * 44, y = fy - CH, last = i === birds.length - 1;
     const name = g.length > 14 ? g.slice(0, 13) + '~' : g;
-    out.push(`<g class="${i === all.length - 1 ? 'land' : 'peck'}" style="${i === all.length - 1 ? '' : `animation-delay:${i * 1.3}s`}">${birds.length ? block(['(o>', '//\\'], x, y - CH, LIGHTS[(g.length + i) % 5], 'b') : ''}<text class="name" fill="${ui.ink}" x="${x + 4}" y="${y - CH * 2}" transform="rotate(-38 ${x + 4} ${y - CH * 2})">${esc(name)}</text></g>`);
+    out.push(`<g class="${last ? 'land' : 'peck'}"${last ? '' : ` style="animation-delay:${i * 1.3}s"`}>${block(['(o>', '//\\'], x, y - CH, LIGHTS[1 + ((g.length + i) % 4)], 'b')}<text class="name" fill="${ui.ink}" x="${x + 4}" y="${y - CH * 2}" transform="rotate(-38 ${x + 4} ${y - CH * 2})">${esc(name)}</text></g>`);
   });
 
   // Weather
@@ -164,6 +180,15 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
     const x = Math.floor(rand() * W), dur = f1(6 + rand() * 9);
     out.push(`<text class="fall" fill="${leaf[i % 3]}" x="${x}" y="-10" style="animation-duration:${dur}s;animation-delay:-${f1(rand() * dur)}s">${esc(AIR[season][i % 4])}</text>`);
   }
+  // Speech balloons go last so the weather never crosses the text.
+  out.push(`<g class="say">${balloon(OWL, 500, 366, 168, 15, 'M502 396l-36 8 36 6z', 13)}</g>`);
+  const bx = fx + 4, by = fy - CH * 3, red = theme === 'dark' ? '#ff5c5c' : '#d1242f';
+  SHOUTS.forEach((lines, i) => {
+    const h = lines.length * 13 + 14, y = 500 - h;
+    out.push(`<g class="shout${i ? '' : ' q0'}" style="animation-delay:${ARRIVE + i * SLOT}s">${balloon(lines, 494, y, 134, 13, 'M626 482l15 15-15-5z', 11)}</g>`);
+  });
+  const put = (ch, col, row, cls = '') => block([ch], bx + col * CW, by + row * CH, red, 'b ' + cls);
+  out.push(`<g class="lap"><g class="arrive"><g class="chirp"><g class="face">${put(',,', 1, 0)}${put('<', 0, 1, 'beak')}${put('-', 0, 1, 'hush')}${put('o', 1, 1, 'open')}${put('-', 1, 1, 'shut')}${put(')', 2, 1)}<g class="rest">${put('/\\\\', 0, 2)}</g><g class="flap">${put('\\\\/', 0, 2)}</g></g></g></g></g>`);
   const caption = `${total.toLocaleString('en-US')} contributions this year. Each clump of leaves is one week, oldest on the left.`;
   out.push(`<text class="cap" fill="${ui.dim}" x="${W / 2}" y="${H - 14}" text-anchor="middle">${caption}</text>`);
 
@@ -172,14 +197,26 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 .wood{animation:in .5s both}.pop{transform-box:fill-box;transform-origin:50% 80%;animation:pop .7s cubic-bezier(.3,1.5,.5,1) both}.sway{animation:sway 4s ease-in-out infinite alternate}
 .tw{animation:tw 2.4s ease-in-out infinite}.t1{animation-delay:-.5s}.t2{animation-delay:-1s}.t3{animation-delay:-1.5s}.t4{animation-delay:-2s}
 .shut{opacity:0;animation:shut 5s step-end infinite}.open{animation:open 5s step-end infinite}
-.fall{animation:fall 9s linear infinite}.walk{animation:walk 20s linear infinite}.hop{animation:hop .5s ease-in-out infinite alternate}
+.fall{animation:fall 9s linear infinite}
 .land{animation:land 2.2s cubic-bezier(.2,.8,.3,1) 4.5s both}.peck{animation:peck 4s ease-in-out infinite}.cloud{animation:cloud 40s ease-in-out infinite alternate}
 @keyframes in{from{opacity:0}}@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes sway{from{transform:translate(-2.5px,.6px)}to{transform:translate(3px,-.6px)}}
 @keyframes tw{50%{opacity:.4}}@keyframes shut{0%,92%{opacity:0}93%{opacity:1}97%{opacity:0}}@keyframes open{0%,92%{opacity:1}93%{opacity:0}97%{opacity:1}}
 @keyframes fall{25%{transform:translate(14px,150px)}50%{transform:translate(-8px,300px)}75%{transform:translate(18px,450px)}to{transform:translate(0,590px)}}
-@keyframes walk{0%{transform:translateX(216px)}46%,50%{transform:translateX(335px)}96%,to{transform:translateX(216px)}}@keyframes hop{to{transform:translateY(-3px)}}
 @keyframes land{from{transform:translate(220px,-420px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}.fall{opacity:0}.walk{transform:translateX(230px)}}</style>
+
+.say{transform-box:fill-box;transform-origin:0 60%;animation:pop .45s cubic-bezier(.3,1.5,.5,1) 4s both}
+.shout{opacity:0;transform-box:fill-box;transform-origin:100% 70%;animation:shout ${CYCLE}s infinite}.face{transform-box:fill-box;transform-origin:center;animation:face ${CYCLE}s step-end ${ARRIVE}s infinite}
+.arrive{animation:arrive ${ARRIVE - 0.2}s ease-out both}.chirp{animation:chirp ${SLOT}s ease-in-out ${ARRIVE}s infinite}.lap{animation:lap ${CYCLE}s ease-in-out ${ARRIVE}s infinite}
+.beak{opacity:0;animation:beak ${SLOT}s step-end ${ARRIVE}s infinite}.hush{animation:hush ${SLOT}s step-end ${ARRIVE}s infinite}
+.flap{opacity:0;animation:up .2s step-end 15,flap ${CYCLE}s step-end ${ARRIVE}s infinite}.rest{animation:down .2s step-end 15,rest ${CYCLE}s step-end ${ARRIVE}s infinite}
+@keyframes shout{0%{opacity:0;transform:scale(.5)}.8%{opacity:1;transform:scale(1.06)}1.3%,${(88 / SLOTS).toFixed(2)}%{opacity:1;transform:none}${(92 / SLOTS).toFixed(2)}%,to{opacity:0;transform:scale(.9)}}
+@keyframes arrive{0%{transform:translate(250px,-420px)}45%{transform:translate(90px,-190px)}70%{transform:translate(-50px,-70px)}88%{transform:translate(-6px,-22px)}}
+@keyframes chirp{0%,14%,28%,62%,72%,to{transform:none}7%{transform:translateY(-7px) rotate(-2deg)}21%{transform:translateY(-4px)}67%{transform:translateY(-3px)}}
+@keyframes beak{0%,10%,20%{opacity:1}5%,15%,28%,to{opacity:0}}@keyframes hush{0%,10%,20%{opacity:0}5%,15%,28%,to{opacity:1}}
+@keyframes lap{0%,${lapAt(0.08)},${lapAt(0.92)},to{transform:none}${lapAt(0.28)}{transform:translate(-70px,-60px)}${lapAt(0.45)}{transform:translate(-120px,-20px)}${lapAt(0.62)}{transform:translate(-60px,20px)}${lapAt(0.8)}{transform:translate(10px,-34px)}}
+@keyframes face{0%{transform:none}${lapAt(0.45)}{transform:scaleX(-1)}${lapAt(0.92)},to{transform:none}}
+@keyframes up{0%{opacity:1}50%{opacity:0}}@keyframes down{0%{opacity:0}50%{opacity:1}}@keyframes flap{0%{opacity:0}${flaps(1, 0)}}@keyframes rest{0%{opacity:1}${flaps(0, 1)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.fall{opacity:0}.q0{opacity:1}}</style>
 ${out.join('\n')}
 </svg>`;
 }

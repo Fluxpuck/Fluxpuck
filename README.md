@@ -2,11 +2,9 @@
   <a href="https://github.com/Fluxpuck/Fluxpuck/issues/new?title=bird&body=Just+press+the+green+button+and+your+bird+will+land+on+the+fence.">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/tree-dark.svg" />
-      <img src="assets/tree-light.svg" width="100%" alt="A living ASCII tree, grown from my GitHub contributions" />
+      <img src="assets/tree-light.svg" width="100%" alt="A living ASCII tree, grown from my GitHub contributions. Click to land your bird on the fence." />
     </picture>
   </a>
-  <br />
-  <b><a href="https://github.com/Fluxpuck/Fluxpuck/issues/new?title=bird&body=Just+press+the+green+button+and+your+bird+will+land+on+the+fence.">Land your bird on my fence</a></b>
 </p>
 
 I build Discord bots, web apps and the occasional browser game from Eindhoven.
@@ -33,5 +31,6 @@ GitHub doesn't run scripts in a README, but it does play animated SVGs. So every
 - The tree follows the seasons (it has lights in December)
 - Day or night depends on your GitHub theme
 - Every clump of leaves is one week of my work
+- Click the red bird to open an issue, and your own bird lands on the fence
 
 </details>
