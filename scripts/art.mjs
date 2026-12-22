@@ -79,6 +79,82 @@ const bird = (x, y, coat, theme, live) => {
     `<g class="rest">${fine(WING, x, y, paint)}</g><g class="flap">${fine(WING_UP, x, y, paint)}</g>`;
 };
 
+// A small canvas on the fine grid, in px. Later shapes cover earlier ones.
+const canvas = () => {
+  const m = new Map();
+  const put = (x, y, ch, fill) => { const c = Math.round(x / FW), r = Math.round(y / FH); m.set(c + ',' + r, { ch, fill, x: f1(c * FW), y: f1(r * FH) }); };
+  const area = (x0, y0, x1, y1, fn) => { for (let x = x0; x <= x1; x += FW) for (let y = y0; y <= y1; y += FH) fn(x, y); };
+  return {
+    put,
+    text: (x, y, str, fill) => [...str].forEach((ch, i) => ch !== ' ' && put(x + i * FW, y, ch, fill)),
+    // tone: three colours from light to shadow, or a function (dx, dy) => colour
+    disc: (cx, cy, rx, ry, tone, chars = '@@%') => area(cx - Math.floor(rx / FW) * FW, cy - Math.floor(ry / FH) * FH, cx + rx, cy + ry, (x, y) => {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, lit = -dx * 0.5 - dy * 0.8, n = lit > 0.3 ? 0 : lit > -0.35 ? 1 : 2;
+      if (dx * dx + dy * dy <= 1) put(x, y, chars[n], typeof tone === 'function' ? tone(dx, dy) : tone[n]);
+    }),
+    box: (x0, y0, x1, y1, fill, ch = '#') => area(x0, y0, x1, y1, (x, y) => put(x, y, ch, fill)),
+    svg: (cls = '') => [...Map.groupBy(m.values(), (c) => c.fill)].map(([fill, cells]) => glyphs(cells, fill, 'f ' + cls).replace('fill=', `stroke="${fill}" fill=`)).join(''),
+  };
+};
+const anim = (cls, body, style = '') => `<g class="${cls}"${style && ` style="${style}"`}>${body}</g>`;
+
+// One little scene per season, on the ground right of the tree.
+const SCENES = {
+  winter(theme, xmas) {
+    const snow = theme === 'dark' ? ['#ffffff', '#d6e6f7', '#8fb0cf'] : ['#b9d6ec', '#8db7d6', '#5f8fb5'];
+    const coal = theme === 'dark' ? '#30363d' : '#1f2328', x = 730, g = GROUND, body = canvas(), arm = canvas(), scarf = canvas();
+    body.disc(x, g - 26, 38, 32, snow); body.disc(x, g - 70, 28, 24, snow); body.disc(x, g - 105, 20, 18, snow);
+    body.box(x - 24, g - 122, x + 24, g - 119, theme === 'dark' ? '#6e7681' : coal); body.box(x - 14, g - 148, x + 14, g - 124, theme === 'dark' ? '#6e7681' : coal); body.box(x - 14, g - 130, x + 14, g - 128, '#e5383b', '=');
+    for (const [dx, dy] of [[-7, -109], [7, -109], [0, -78], [0, -66], [0, -40]]) body.put(x + dx, g + dy, '@', coal);
+    body.text(x + 1, g - 102, '=>-', '#ff8c1a'); body.text(x - 9, g - 95, "'...'", coal);
+    body.box(x - 20, g - 91, x + 20, g - 86, '#e5383b', '%');
+    for (let i = 0; i < 9; i++) body.put(x - 27 - i * 4, g - 76 + i * 3, '/', '#8a5a35');
+    for (let i = 0; i < 9; i++) arm.put(x + 27 + i * 4, g - 78 - i * 4, '/', '#a06b40');
+    arm.text(x + 58, g - 118, '\\|/', '#a06b40');
+    scarf.box(x + 12, g - 84, x + 18, g - 62, '#c1272d', '%');
+    const gifts = canvas();
+    if (xmas) for (const [gx, w, h, col, bow] of [[790, 34, 26, '#2ea043', '#ffd23f'], [828, 26, 36, '#8957e5', '#ff8fc7']]) {
+      gifts.box(gx, g - h, gx + w, g + 3, col); gifts.box(gx + w / 2 - 2, g - h, gx + w / 2 + 3, g + 3, bow, '|'); gifts.box(gx, g - h / 2, gx + w, g - h / 2 + 2, bow, '='); gifts.text(gx + w / 2 - 6, g - h - 6, 'o8o', bow);
+    }
+    return body.svg() + anim('wind', scarf.svg(), 'transform-origin:50% 0') + anim('wave', arm.svg()) + gifts.svg();
+  },
+  spring() {
+    const tulips = [[640, 40, '#e5383b', '#ff7a7a'], [668, 56, '#f2b01e', '#ffdb70'], [698, 44, '#d6409f', '#ff8fcb'], [728, 62, '#8957e5', '#bd9bff'], [758, 46, '#f2762e', '#ffab70'], [788, 58, '#e5383b', '#ff7a7a'], [818, 42, '#f2b01e', '#ffdb70'], [846, 54, '#d6409f', '#ff8fcb']];
+    const wings = canvas(), g = GROUND;
+    for (const k of [-1, 1]) { wings.disc(k * 13, -7, 11, 11, ['#8ecbff', '#4c9df3', '#4c9df3']); wings.disc(k * 10, 8, 8, 8, ['#ffdb70', '#f2b01e', '#f2762e']); }
+    return tulips.map(([x, h, col, hi], i) => {
+      const t = canvas();
+      for (let y = 0; y < h; y += FH) t.put(x, g - y, '|', '#3f9148');
+      for (let k = 0; k < 4; k++) { t.put(x - 4 - k * 3, g - 4 - k * 6, '\\', '#56b35f'); t.put(x + 4 + k * 3, g - 2 - k * 6, '/', '#2f7a3a'); }
+      t.disc(x, g - h - 8, 11, 12, [hi, col, col]); t.text(x - 9, g - h - 21, 'v v v', col);
+      return anim('wind', t.svg(), `animation-delay:-${i * 0.4}s`);
+    }).join('') + `<g transform="translate(742 462)">${anim('roam', anim('flit', wings.svg()) + fine(['v', '#', '#', '#'], -2, -12, () => '#8b949e'))}</g>`;
+  },
+  summer() {
+    const g = GROUND, ball = canvas(), chair = canvas();
+    const top = canvas();
+    top.box(738, g - 90, 742, g + 3, '#b98a5a', '|');
+    for (let x = -72; x <= 72; x += FW) for (let y = 0; y < 48; y += FH) if ((x / 72) ** 2 + (y / 46) ** 2 <= 1) top.put(740 + x, g - 90 - y, '@', Math.abs(Math.floor(x / (1.05 - (y / 60) ** 2) / 20.5)) % 2 ? '#f6c945' : '#e5383b');
+    top.text(738, g - 140, 'o', '#e5383b');
+    for (let i = 0; i < 9; i++) chair.box(668 + i * 3, g - 42 + i * 4, 676 + i * 3, g - 42 + i * 4, i % 2 ? '#4c9df3' : '#cfe8ff', '=');
+    chair.box(694, g - 12, 728, g - 8, '#4c9df3', '='); chair.text(690, g, '/ \\   / \\', '#b98a5a');
+    ball.disc(0, 0, 15, 15, (dx, dy) => ['#e5383b', '#f6c945', '#4c9df3', '#3fb950', '#ff8c1a', '#b58cff'][Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * 5.99)], '@@@');
+    return top.svg() + chair.svg() + `<g transform="translate(812 ${g - 12})">${anim('bounce', anim('spin', ball.svg()))}</g>`;
+  },
+  autumn(theme) {
+    const g = GROUND, out = canvas(), face = canvas(), rib = (dx) => (Math.abs(((dx * 3.5 + 10) % 1) - 0.5) < 0.17 ? '#b6500d' : dx < 0.2 ? '#ff9433' : '#e8701a');
+    for (const [x, rx, ry] of [[812, 27, 21], [738, 42, 33]]) { out.disc(x, g - ry + 5, rx, ry, rib); out.text(x - 2, g - ry * 2, '//', '#3f9148'); out.text(x - 2, g - ry * 2 + FH, '||', '#3f9148'); }
+    for (const [x, h, w] of [[656, 34, 21], [682, 20, 14]]) {
+      out.box(x - 4, g - h + 4, x + 5, g + 3, theme === 'dark' ? '#f3e6d0' : '#c9ae86', '|');
+      for (let dx = -w; dx <= w; dx += FW) for (let dy = 0; dy < w * 0.9; dy += FH) if ((dx / w) ** 2 + (dy / (w * 0.9)) ** 2 <= 1) out.put(x + dx, g - h - dy, '@', (Math.round(dx / FW) + Math.round(dy / FH) * 2) % 5 === 0 ? '#ffe9e0' : '#d62f33');
+    }
+    const glow = '#fff2a8', cut = (x, y, ch) => { out.put(x, y, '@', '#4a1d04'); face.put(x, y, ch, glow); };
+    for (const k of [-1, 1]) for (let n = 0; n < 3; n++) for (let q = -n; q <= n; q++) cut(738 + k * 17 + q * FW, g - 44 + n * FH, '#');
+    for (let q = -6; q <= 6; q++) { cut(738 + q * FW, g - 19, Math.abs(q) % 3 === 1 ? ' ' : '#'); if (Math.abs(q) < 5) cut(738 + q * FW, g - 19 + FH, '#'); }
+    return out.svg() + anim('glow', face.svg());
+  },
+};
+
 const weeksOf = (days) => {
   const weeks = [];
   days.forEach((d, i) => (weeks[Math.floor(i / 7)] ??= []).push(d));
@@ -196,6 +272,8 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
     out.push(`<g class="${last ? 'land' : 'peck'}"${last ? '' : ` style="animation-delay:${i * 1.3}s"`}>${bird(x, top, ['green', 'blue', 'gold', 'pink'][guests.indexOf(g) % 4], theme)}<text class="name" fill="${ui.ink}" x="${nx}" y="${ny}" transform="rotate(-38 ${nx} ${ny})">${esc(name)}</text></g>`);
   });
 
+  out.push(anim('scene', SCENES[season](theme, xmas)));
+
   // Weather
   for (let i = 0; i < 44; i++) {
     const x = Math.floor(rand() * W), dur = f1(6 + rand() * 9);
@@ -227,6 +305,13 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 .arrive{animation:arrive ${ARRIVE - 0.2}s ease-out both}.chirp{animation:chirp ${SLOT}s ease-in-out ${ARRIVE}s infinite}.lap{animation:lap ${CYCLE}s ease-in-out ${ARRIVE}s infinite}
 .beak{opacity:0;animation:beak ${SLOT}s step-end ${ARRIVE}s infinite}.hush{animation:hush ${SLOT}s step-end ${ARRIVE}s infinite}
 .flap{opacity:0;animation:up .2s step-end 15,flap ${CYCLE}s step-end ${ARRIVE}s infinite}.rest{animation:down .2s step-end 15,rest ${CYCLE}s step-end ${ARRIVE}s infinite}
+
+.scene{animation:in .8s 2.4s both}.wind,.wave,.flit,.spin{transform-box:fill-box}.wind{transform-origin:50% 100%;animation:wind 2.6s ease-in-out infinite alternate}
+.wave{transform-origin:0 100%;animation:wave 4.5s ease-in-out infinite}.flit{transform-origin:center;animation:flit .22s ease-in-out infinite alternate}.roam{animation:roam 14s ease-in-out infinite}
+.bounce{animation:bounce .9s cubic-bezier(.2,.6,.4,1) infinite alternate}.spin{transform-origin:center;animation:spin 5s linear infinite}.glow{animation:glow 1.7s ease-in-out infinite}
+@keyframes wind{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}@keyframes wave{0%,50%,to{transform:none}8%,24%,40%{transform:rotate(-20deg)}16%,32%{transform:rotate(12deg)}}
+@keyframes flit{to{transform:scaleX(.35)}}@keyframes roam{20%{transform:translate(-70px,-20px)}40%{transform:translate(-30px,24px)}60%{transform:translate(60px,-14px)}80%{transform:translate(84px,18px)}}
+@keyframes bounce{to{transform:translateY(-44px)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes glow{30%{opacity:.75}45%{opacity:1}60%{opacity:.6}}
 @keyframes shout{0%{opacity:0;transform:scale(.5)}.8%{opacity:1;transform:scale(1.06)}1.3%,${(88 / SLOTS).toFixed(2)}%{opacity:1;transform:none}${(92 / SLOTS).toFixed(2)}%,to{opacity:0;transform:scale(.9)}}
 @keyframes arrive{0%{transform:translate(860px,-250px)}40%{transform:translate(430px,-60px)}72%{transform:translate(90px,-120px)}90%{transform:translate(6px,-26px)}}@keyframes turn{0%{transform:scaleX(-1)}76%{transform:none}}
 @keyframes chirp{0%,14%,28%,62%,72%,to{transform:none}7%{transform:translateY(-7px) rotate(-2deg)}21%{transform:translateY(-4px)}67%{transform:translateY(-3px)}}
