@@ -7,6 +7,8 @@
   </a>
 </p>
 
+I'm a medior full-stack developer from Eindhoven. I build features from design to deployment, mostly with TypeScript, Next.js and NestJS, and I love finding good uses for AI in them. I've been doing this professionally for a few years, and a lot longer as a hobby.
+
 **Sero** is my main hobby project. It's a Discord bot running in 900+ servers. See more on [sero-bot.com](https://sero-bot.com) and [invite it to your server](https://discord.com/discovery/applications/553561246339956766)!
 
 <a href="https://github.com/Fluxpuck/bomb-blast-arena">
