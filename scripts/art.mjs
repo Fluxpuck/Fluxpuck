@@ -1,0 +1,254 @@
+// Pure SVG renderers: no I/O, so the same code runs in GitHub Actions and in a browser.
+// days: [{ date: 'YYYY-MM-DD', count }] sorted, starting on a Sunday.
+
+const rng = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0), s / 2 ** 32);
+const GUEST = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
+const CW = 8, CH = 13, W = 880, H = 640, GROUND = 572;
+
+export const seasonOf = (date) => ['winter', 'spring', 'summer', 'autumn'][Math.floor((+date.slice(5, 7) % 12) / 3)];
+
+// [highlight, light, mid, shadow]
+const LEAVES = {
+  dark: {
+    winter: ['#f0f9ff', '#bae6fd', '#7dd3fc', '#3b82a6'],
+    spring: ['#ffe4f1', '#f9a8d4', '#ec6fae', '#6fbf73'],
+    summer: ['#d9f99d', '#86efac', '#3fb950', '#1f7a37'],
+    autumn: ['#fde68a', '#fbbf24', '#f97316', '#c2410c'],
+  },
+  light: {
+    winter: ['#7cc4e8', '#3f9cc9', '#2676a3', '#1b4f72'],
+    spring: ['#f48cc0', '#e0559b', '#c23a80', '#3f9148'],
+    summer: ['#6cc644', '#2da44e', '#1a7f37', '#0b4f21'],
+    autumn: ['#e3a008', '#dd6b10', '#c2410c', '#8a2c0d'],
+  },
+};
+const UI = {
+  dark: { wood: ['#c99a6b', '#9a6b43', '#6b4a30'], ink: '#e6edf3', dim: '#8b949e', sky: '#f2cc60', robot: '#58a6ff' },
+  light: { wood: ['#a9744a', '#7d5130', '#553520'], ink: '#1f2328', dim: '#59636e', sky: '#d4900a', robot: '#0969da' },
+};
+const LIGHTS = ['#ff5c5c', '#ffd23f', '#4ade80', '#60a5fa', '#f472b6'];
+const AIR = { winter: '*.+*', spring: "'`,.", summer: '..*.', autumn: '%&,"' };
+
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const f1 = (n) => +n.toFixed(1);
+// One <text> with a position per glyph: the drawing holds together whatever monospace font the viewer has.
+const glyphs = (cells, fill, cls = '') =>
+  cells.length
+    ? `<text${cls && ` class="${cls}"`} fill="${fill}" x="${cells.map((c) => c.x).join(' ')}" y="${cells.map((c) => c.y).join(' ')}">${esc(cells.map((c) => c.ch).join(''))}</text>`
+    : '';
+const block = (lines, x, y, fill, cls) =>
+  glyphs(lines.flatMap((l, r) => [...l].map((ch, i) => ({ ch, x: x + i * CW, y: y + r * CH })).filter((c) => c.ch !== ' ')), fill, cls);
+
+const weeksOf = (days) => {
+  const weeks = [];
+  days.forEach((d, i) => (weeks[Math.floor(i / 7)] ??= []).push(d));
+  return weeks;
+};
+
+export function renderTree({ days, guests = [], theme = 'dark', season }) {
+  const today = days.at(-1).date;
+  season ??= seasonOf(today);
+  const ui = UI[theme], leaf = LEAVES[theme][season], rand = rng(20), xmas = season === 'winter' && (today.slice(5, 7) === '12');
+  const total = days.reduce((s, d) => s + d.count, 0);
+  const weeks = weeksOf(days).map((w) => w.reduce((s, d) => s + d.count, 0));
+  const key = (c, r) => c + ',' + r, wood = new Map(), tips = [], twigs = [];
+
+  (function branch(x, y, a, len, w, d) {
+    for (let s = 0; s < len; s += 4) {
+      a += (rand() - 0.5) * 0.07;
+      x += Math.cos(a) * 4; y += Math.sin(a) * 4;
+      const flare = d === 0 ? Math.max(0, 1 - s / 34) * 34 : 0;
+      const half = (w * (1 - (0.3 * s) / len) + flare) / 2;
+      const lean = Math.cos(a), edge = lean > 0.86 || lean < -0.86 ? '=' : lean > 0.3 ? '/' : lean < -0.3 ? '\\' : '|';
+      for (let o = -half; o <= half; o += CW) {
+        const c = Math.round((x + o) / CW), r = Math.round(y / CH), q = o / (half || 1);
+        if (r * CH > GROUND) continue;
+        const inner = d < 2 && Math.abs(q) < 0.7;
+        wood.set(key(c, r), { c, r, d, ch: inner ? '#%|&;#H|'[Math.floor(rand() * 8)] : edge, s: q < -0.3 ? 0 : q < 0.4 ? 1 : 2 });
+      }
+    }
+    if (d > 2) twigs.push({ x, y });
+    if (d === 5) return void tips.push({ x, y });
+    const forks = d === 0 ? [-0.92, -0.06, 0.9] : d === 1 ? [-0.62, 0.02, 0.6] : [-0.42, 0.42];
+    for (const f of forks)
+      branch(x, y, Math.min(-0.3, Math.max(-2.84, a + f + (rand() - 0.5) * 0.22)), [0, 104, 78, 56, 42, 28][d + 1], w * 0.58, d + 1);
+  })(W / 2, GROUND, -Math.PI / 2, 150, 74, 0);
+
+  // Weeks run left to right through the crown: a year ago on the left, this week on the right.
+  tips.sort((a, b) => a.x - b.x);
+  const spots = weeks.map((count, i) => ({ ...tips[Math.round((i * (tips.length - 1)) / (weeks.length - 1))], count, i }));
+  const canopy = new Map();
+  // Shaded inner foliage so the crown isn't hollow; it sways with the nearest week.
+  for (const t of twigs) {
+    const near = spots.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
+    for (let n = 0; n < 34; n++) {
+      const c = Math.round((t.x + (rand() - 0.5) * 84) / CW), r = Math.round((t.y + (rand() - 0.35) * 62) / CH);
+      if (r > 1 && r * CH < GROUND - 175) canopy.set(key(c, r), { c, r, x: c * CW, y: r * CH, i: near.i, ch: '&%#o*'[Math.floor(rand() * 5)], s: rand() < 0.3 ? 2 : 3 });
+    }
+  }
+  for (const t of [...spots].sort((a, b) => b.count - a.count)) {
+    const R = 15 + 3.3 * Math.sqrt(t.count);
+    for (let c = Math.floor((t.x - R * 1.4) / CW); c <= (t.x + R * 1.4) / CW; c++)
+      for (let r = Math.floor((t.y - R) / CH); r <= (t.y + R) / CH; r++) {
+        const dx = (c * CW - t.x) / (R * 1.35), dy = (r * CH - t.y) / R, q = Math.hypot(dx, dy);
+        if (q > 1 || rand() < q * q * 0.6 || r < 2 || r * CH > GROUND - 120) continue;
+        const sun = -dx * 0.5 - dy * 0.9 + (rand() - 0.5) * 0.7;
+        const pool = q < 0.5 ? '@&%#8' : q < 0.8 ? '&%*o' : "*o.,'";
+        canopy.set(key(c, r), { c, r, x: c * CW, y: r * CH, i: t.i, ch: pool[Math.floor(rand() * pool.length)], s: sun > 0.55 ? 0 : sun > 0.1 ? 1 : sun > -0.4 ? 2 : 3 });
+      }
+  }
+
+  // The owl sits in the middle fork, in a hole cut out of whatever is behind it.
+  const owl = { c: 52, r: 31 };
+  for (let c = owl.c - 1; c < owl.c + 6; c++) for (let r = owl.r - 1; r < owl.r + 3; r++) { wood.delete(key(c, r)); canopy.delete(key(c, r)); }
+  for (const k of canopy.keys()) wood.delete(k);
+  [...'FLUX'].forEach((ch, i) => wood.set(key(55, 37 + i), { c: 55, r: 37 + i, d: 0, ch, s: 'F' }));
+
+  const cells = [...canopy.values()], out = [];
+  const bulbs = xmas ? cells.filter(() => rand() < 0.055) : [];
+  bulbs.forEach((b) => { b.ch = 'O'; b.s = 'B'; });
+
+  // Sky
+  for (let i = 0; theme === 'dark' && i < 46; i++) {
+    const c = Math.floor(rand() * 108) + 1, r = Math.floor(rand() * 26) + 2;
+    if (!canopy.has(key(c, r))) out.push(glyphs([{ ch: '.+*.'[i % 4], x: c * CW, y: r * CH }], ui.dim, `tw t${i % 5}`));
+  }
+  if (theme === 'dark') out.push(block(['   _..._  ', " .::'   `.", ':::       :', ':::       :', "`::.     .'", "  `':..-'"], 770, 44, ui.sky));
+  else {
+    out.push(block(['    \\ | /  ', "   .-'''-. ", '-- |     | --', "   '-...-' ", '    / | \\  '], 756, 44, ui.sky));
+    [[20, 60, 38], [560, 34, 52]].forEach(([x, y, t]) => out.push(`<g class="cloud" style="animation-duration:${t}s">${block(['     .--.', '  .-(    ).', ' (___.__)__)'], x, y, ui.dim)}</g>`));
+  }
+
+  // Wood grows from the ground up, then each week pops into leaf.
+  const byRow = Map.groupBy(wood.values(), (w) => w.r);
+  for (const [r, row] of byRow)
+    out.push(`<g class="wood" style="animation-delay:${f1((GROUND / CH - r) * 0.05)}s">${[0, 1, 2, 'F'].map((s) => glyphs(row.filter((w) => w.s === s).map((w) => ({ ch: w.ch, x: w.c * CW, y: w.r * CH })), s === 'F' ? ui.sky : ui.wood[s], s === 'F' ? 'b' : '')).join('')}</g>`);
+  for (const t of spots) {
+    const own = cells.filter((c) => c.i === t.i);
+    if (!own.length) continue;
+    out.push(
+      `<g class="sway" style="animation-duration:${f1(3.2 + (t.i % 7) * 0.35)}s;animation-delay:-${f1(t.i * 0.11)}s"><g class="pop" style="animation-delay:${f1(1.5 + t.i * 0.05)}s">` +
+        [0, 1, 2, 3].map((s) => glyphs(own.filter((c) => c.s === s), leaf[s])).join('') +
+        LIGHTS.map((col, n) => glyphs(own.filter((c) => c.s === 'B' && (c.c + c.r) % 5 === n), col, `b tw t${n}`)).join('') +
+        '</g></g>');
+  }
+  if (xmas) {
+    const top = cells.filter((c) => Math.abs(c.x - W / 2) < 50).reduce((a, b) => (b.y < a.y ? b : a));
+    out.push(`<g class="wood" style="animation-delay:4.4s">${block(['\\|/', '-*-', '/|\\'], top.x - CW, Math.max(16, top.y - CH * 2), ui.sky, 'b tw t1')}</g>`);
+  }
+  const ox = owl.c * CW, oy = owl.r * CH;
+  out.push(`<g class="wood" style="animation-delay:3.4s">${block(['{o,o}'], ox, oy, ui.ink, 'b open')}${block(['{-,-}'], ox, oy, ui.ink, 'b shut')}${block(['/)__)', ' " " '], ox, oy + CH, ui.wood[0], 'b')}</g>`);
+
+  // Ground
+  const turf = season === 'winter' ? '~.:*~-.' : `"',wvw"`;
+  const soil = [0, 1, 2].map(() => []);
+  for (let c = 1; c < 109; c++) for (let r = 0; r < 2; r++) if (r === 0 || rand() < 0.45) soil[Math.floor(rand() * 3)].push({ ch: turf[Math.floor(rand() * 7)], x: c * CW, y: GROUND + CH * (r + 1) });
+  soil.forEach((s, i) => out.push(glyphs(s, leaf[i + 1])));
+  out.push(block(['.-----------------.', '|                 |', '|                 |', '|                 |', "'------.-.--------'", '       | |', '       | |'], 32, GROUND - 6 * CH, ui.wood[0]));
+  out.push(block(["hey, I'm Mathijs", 'this tree grows', 'when I push code'], 48, GROUND - 5 * CH, ui.ink));
+  out.push(`<g class="walk"><g class="hop">${block([' [o_o]', '/|___|\\', '  d b'], 0, GROUND - 2 * CH, ui.robot, 'b')}</g></g>`);
+
+  // Visitors: the newest one flies in.
+  const birds = guests.filter((g) => GUEST.test(g)).slice(-4);
+  const fx = 672, fy = GROUND - 3 * CH;
+  out.push(block(['=|====|====|====|====|==', ' |    |    |    |    |', '=|====|====|====|====|==', ' |    |    |    |    |'], fx, fy, ui.wood[1]));
+  (birds.length ? birds : ['your spot?']).forEach((g, i, all) => {
+    const x = fx + 8 + i * 44, y = fy - CH;
+    const name = g.length > 14 ? g.slice(0, 13) + '~' : g;
+    out.push(`<g class="${i === all.length - 1 ? 'land' : 'peck'}" style="${i === all.length - 1 ? '' : `animation-delay:${i * 1.3}s`}">${birds.length ? block(['(o>', '//\\'], x, y - CH, LIGHTS[(g.length + i) % 5], 'b') : ''}<text class="name" fill="${ui.ink}" x="${x + 4}" y="${y - CH * 2}" transform="rotate(-38 ${x + 4} ${y - CH * 2})">${esc(name)}</text></g>`);
+  });
+
+  // Weather
+  for (let i = 0; i < 44; i++) {
+    const x = Math.floor(rand() * W), dur = f1(6 + rand() * 9);
+    out.push(`<text class="fall" fill="${leaf[i % 3]}" x="${x}" y="-10" style="animation-duration:${dur}s;animation-delay:-${f1(rand() * dur)}s">${esc(AIR[season][i % 4])}</text>`);
+  }
+  const caption = `${total.toLocaleString('en-US')} contributions this year. Each clump of leaves is one week, oldest on the left.`;
+  out.push(`<text class="cap" fill="${ui.dim}" x="${W / 2}" y="${H - 14}" text-anchor="middle">${caption}</text>`);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="An ASCII ${season} tree grown from ${total} GitHub contributions">
+<style>text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}.name{font-size:11px}
+.wood{animation:in .5s both}.pop{transform-box:fill-box;transform-origin:50% 80%;animation:pop .7s cubic-bezier(.3,1.5,.5,1) both}.sway{animation:sway 4s ease-in-out infinite alternate}
+.tw{animation:tw 2.4s ease-in-out infinite}.t1{animation-delay:-.5s}.t2{animation-delay:-1s}.t3{animation-delay:-1.5s}.t4{animation-delay:-2s}
+.shut{opacity:0;animation:shut 5s step-end infinite}.open{animation:open 5s step-end infinite}
+.fall{animation:fall 9s linear infinite}.walk{animation:walk 20s linear infinite}.hop{animation:hop .5s ease-in-out infinite alternate}
+.land{animation:land 2.2s cubic-bezier(.2,.8,.3,1) 4.5s both}.peck{animation:peck 4s ease-in-out infinite}.cloud{animation:cloud 40s ease-in-out infinite alternate}
+@keyframes in{from{opacity:0}}@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes sway{from{transform:translate(-2.5px,.6px)}to{transform:translate(3px,-.6px)}}
+@keyframes tw{50%{opacity:.4}}@keyframes shut{0%,92%{opacity:0}93%{opacity:1}97%{opacity:0}}@keyframes open{0%,92%{opacity:1}93%{opacity:0}97%{opacity:1}}
+@keyframes fall{25%{transform:translate(14px,150px)}50%{transform:translate(-8px,300px)}75%{transform:translate(18px,450px)}to{transform:translate(0,590px)}}
+@keyframes walk{0%{transform:translateX(210px)}46%,50%{transform:translateX(335px)}96%,to{transform:translateX(210px)}}@keyframes hop{to{transform:translateY(-3px)}}
+@keyframes land{from{transform:translate(220px,-420px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.fall{opacity:0}.walk{transform:translateX(230px)}}</style>
+${out.join('\n')}
+</svg>`;
+}
+
+const GRAPH = {
+  dark: ['#151b23', '#033a16', '#196c2e', '#2ea043', '#56d364'],
+  light: ['#eff2f5', '#aceebb', '#4ac26b', '#2da44e', '#116329'],
+};
+
+export function planBombs(days) {
+  const busy = days.map((d) => d.count).filter(Boolean).sort((a, b) => a - b);
+  const cells = days.map((d, i) => ({ c: Math.floor(i / 7), r: i % 7, level: d.count && Math.min(4, 1 + Math.floor((busy.indexOf(d.count) / busy.length) * 4)), bomb: -1 }));
+  const at = new Map(cells.map((c) => [c.c + ',' + c.r, c]));
+  const last = cells.at(-1).c;
+  const bots = [{ c: 0, r: 0, t: 0.6, path: [] }, { c: last, r: 0, t: 0.6, path: [] }];
+  const bombs = [];
+  const reach = (o) => {
+    const hit = [o];
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let n = 1; n <= o.level + 1; n++) hit.push(at.get(o.c + dc * n + ',' + (o.r + dr * n)));
+    return hit.filter((h) => h && h.level && h.bomb < 0);
+  };
+  for (const b of bots) b.path.push({ ...b, path: undefined });
+  for (;;) {
+    const left = cells.filter((c) => c.level && c.bomb < 0);
+    if (!left.length) break;
+    const bot = bots[0].t <= bots[1].t ? bots[0] : bots[1];
+    const dist = (c) => Math.abs(c.c - bot.c) + Math.abs(c.r - bot.r);
+    const best = left.reduce((a, c) => { const s = reach(c).length / (dist(c) + 2); return s > a.s ? { s, c } : a; }, { s: -1 }).c;
+    // Walk along the row first, then the column.
+    if (best.c !== bot.c) { bot.t += Math.abs(best.c - bot.c) * 0.075; bot.path.push({ c: best.c, r: bot.r, t: bot.t }); }
+    if (best.r !== bot.r) { bot.t += Math.abs(best.r - bot.r) * 0.075; bot.path.push({ c: best.c, r: best.r, t: bot.t }); }
+    bot.c = best.c; bot.r = best.r;
+    reach(best).forEach((h) => (h.bomb = bombs.length));
+    bombs.push({ c: best.c, r: best.r, range: best.level + 1, drop: bot.t, boom: bot.t + 0.9 });
+    bot.t += 0.12;
+    bot.path.push({ c: bot.c, r: bot.r, t: bot.t });
+  }
+  return { cells, bots, bombs, end: Math.max(2, ...bombs.map((b) => b.boom)) + 2.4 };
+}
+
+export function renderBombs({ days, theme = 'dark' }) {
+  const { cells, bots, bombs, end } = planBombs(days), S = 16, ox = 16, oy = 26;
+  const cols = cells.at(-1).c, w = ox * 2 + (cols + 1) * S - 3, h = oy + 7 * S + 14;
+  const px = (c) => ox + c * S, py = (r) => oy + r * S, pc = (t) => f1((Math.min(t, end) / end) * 1000) / 10 + '%';
+  const css = [], out = [];
+  bombs.forEach((b, i) => {
+    css.push(`@keyframes c${i}{0%,${pc(b.boom)}{opacity:1;transform:none}${pc(b.boom + 0.28)},96%{opacity:0;transform:scale(.1) rotate(60deg)}}.c${i}{animation:c${i} ${f1(end)}s infinite}`);
+    css.push(`@keyframes b${i}{0%{opacity:0}${pc(b.drop)}{opacity:1}${pc(b.boom)},to{opacity:0}}.b${i}{animation:b${i} ${f1(end)}s step-end infinite}`);
+    css.push(`@keyframes x${i}{0%,${pc(b.boom - 0.02)}{opacity:0;transform:scale(.2)}${pc(b.boom + 0.1)}{opacity:1;transform:none}${pc(b.boom + 0.42)},to{opacity:0;transform:scale(1,1)}}.x${i}{animation:x${i} ${f1(end)}s infinite}`);
+  });
+  for (const c of cells) {
+    out.push(`<rect x="${px(c.c)}" y="${py(c.r)}" width="13" height="13" rx="2.5" fill="${GRAPH[theme][0]}"/>`);
+    if (c.level) out.push(`<rect class="cell c${c.bomb}" x="${px(c.c)}" y="${py(c.r)}" width="13" height="13" rx="2.5" fill="${GRAPH[theme][c.level]}"/>`);
+  }
+  bombs.forEach((b, i) => {
+    const x = px(b.c) + 6.5, y = py(b.r) + 6.5, L = b.range * S + 6;
+    out.push(`<g class="hid b${i}"><g class="tick"><circle cx="${x}" cy="${y + 1}" r="5.6" fill="#24292f" stroke="#f0f6fc" stroke-width="1"/><path d="M${x + 3} ${y - 4}q3-4 5-1" stroke="#d29922" stroke-width="1.6" fill="none"/><circle cx="${x + 8}" cy="${y - 5}" r="1.8" fill="#ff7b2e"/></g></g>`);
+    out.push(`<g class="hid x${i}">${[['#ff7b1c', 11], ['#ffc94d', 7], ['#fffbe6', 3]].map(([f, t]) => `<path d="M${x - L} ${y}H${x + L}M${x} ${y - L}V${y + L}" stroke="${f}" stroke-width="${t}" stroke-linecap="round"/>`).join('')}<circle cx="${x}" cy="${y}" r="9" fill="#fffbe6"/></g>`);
+  });
+  bots.forEach((b, i) => {
+    const [body, dark] = i ? ['#f85149', '#8e1519'] : ['#58a6ff', '#1158c7'], home = b.path[0];
+    const to = (p) => `transform:translate(${px(p.c)}px,${py(p.r)}px)`;
+    css.push(`@keyframes r${i}{0%,${b.path.map((p) => `${pc(p.t)}{${to(p)}}`).join('')}97%{${to(b.path.at(-1))}}to{${to(home)}}}.r${i}{${to(home)};animation:r${i} ${f1(end)}s linear infinite}`);
+    out.push(`<g class="r${i}"><g class="bob"><path d="M6.5-10v4" stroke="${dark}" stroke-width="1.5"/><circle cx="6.5" cy="-11" r="1.9" fill="${body}"/><rect x="-1.5" y="-7" width="16" height="12" rx="5" fill="${body}" stroke="${dark}"/><rect x="1" y="-4" width="11" height="6" rx="3" fill="#0d1117"/><circle cx="4.2" cy="-1" r="1.3" fill="#fff"/><circle cx="8.8" cy="-1" r="1.3" fill="#fff"/><rect x="1.5" y="5" width="10" height="6" rx="2.5" fill="${body}" stroke="${dark}"/><path d="M3.5 11v2M9.5 11v2" stroke="${dark}" stroke-width="2.4" stroke-linecap="round"/></g></g>`);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Two robots blow up Fluxpuck's contribution graph with bombs">
+<style>.hid{opacity:0}.cell,.hid{transform-box:fill-box;transform-origin:center}.tick{transform-box:fill-box;transform-origin:center;animation:tick .3s ease-in-out infinite alternate}.bob{animation:bob .22s ease-in-out infinite alternate}
+@keyframes tick{to{transform:scale(1.2)}}@keyframes bob{to{transform:translateY(-1.6px)}}
+${css.join('\n')}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+${out.join('\n')}
+</svg>`;
+}
