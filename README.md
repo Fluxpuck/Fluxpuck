@@ -11,11 +11,13 @@ I'm a medior full-stack developer from Eindhoven. I build features from design t
 
 **Sero** is my main hobby project. It's a Discord bot running in 900+ servers. See more on [sero-bot.com](https://sero-bot.com) and [invite it to your server](https://discord.com/discovery/applications/553561246339956766)!
 
-<a href="https://github.com/Fluxpuck/bomb-blast-arena">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/bombs-dark.svg" />
-    <img src="assets/bombs-light.svg" width="100%" alt="Two robots blowing up my contribution graph" />
-  </picture>
-</a>
-
-<sub>Bots on the loose from [Bomb Blast Arena](https://github.com/Fluxpuck/bomb-blast-arena), my browser game 💣</sub>
+<p>
+  <a href="https://github.com/Fluxpuck/bomb-blast-arena">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/bombs-dark.svg" />
+      <img src="assets/bombs-light.svg" width="100%" alt="Two robots blowing up my contribution graph" />
+    </picture>
+  </a>
+  <br />
+  <sub>Bots on the loose from <a href="https://github.com/Fluxpuck/bomb-blast-arena">Bomb Blast Arena</a>, my browser game 💣</sub>
+</p>

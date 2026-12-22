@@ -399,7 +399,7 @@ export function planBombs(days) {
 
 export function renderBombs({ days, theme = 'dark' }) {
   const { cells, bots, bombs, end } = planBombs(days), S = 16, ox = 16, oy = 26;
-  const cols = cells.at(-1).c, w = ox * 2 + (cols + 1) * S - 3, h = oy + 7 * S + 14;
+  const cols = cells.at(-1).c, w = ox * 2 + (cols + 1) * S - 3, h = oy + 7 * S;
   const px = (c) => ox + c * S, py = (r) => oy + r * S, pc = (t) => f1((Math.min(t, end) / end) * 1000) / 10 + '%';
   const css = [], out = [];
   bombs.forEach((b, i) => {
