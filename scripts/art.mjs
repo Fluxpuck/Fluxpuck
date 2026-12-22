@@ -285,8 +285,10 @@ export function renderTree({ days, guests = [], theme = 'dark', season, now = ne
         '</g></g>');
   }
   if (xmas) {
-    const top = cells.filter((c) => Math.abs(c.x - W / 2) < 50).reduce((a, b) => (b.y < a.y ? b : a));
-    out.push(`<g class="wood" style="animation-delay:4.4s">${block(['\\|/', '-*-', '/|\\'], top.x - CW, Math.max(16, top.y - CH * 2), ui.sky, 'b tw t1')}</g>`);
+// Centred on the trunk, resting on the highest leaf below it so nothing overlaps.
+    const x = W / 2 - CW * 2, under = cells.filter((c) => c.x >= x - CW && c.x <= x + CW * 3);
+    const y = Math.min(...under.map((c) => c.y)) - CH * 3;
+    out.push(`<g class="wood" style="animation-delay:4.4s">${block(['\\|/', '-*-', '/|\\'], x, Math.max(16, y), ui.sky, 'b tw t1')}</g>`);
   }
   const ox = owl.c * CW, oy = owl.r * CH;
   out.push(`<g class="wood" style="animation-delay:3.4s">${block([sky === 'day' ? '{-,-}' : '{o,o}'], ox, oy, ui.ink, 'b open')}${block([sky === 'day' ? '{o,-}' : '{-,-}'], ox, oy, ui.ink, 'b shut')}${sky === 'day' ? [0, 1, 2].map((n) => `<text class="b zz" fill="${ui.ink}" x="${ox + 14}" y="${oy - 14}" style="animation-delay:${n * 1.2}s">${n ? 'z' : 'Z'}</text>`).join('') : ''}${block(['/)__)', ' " " '], ox, oy + CH, ui.wood[0], 'b')}</g>`);
