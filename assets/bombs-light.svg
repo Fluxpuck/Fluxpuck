@@ -692,7 +692,7 @@
 <rect x="848" y="42" width="13" height="13" rx="2.5" fill="#eff2f5"/>
 <rect class="cell c4" x="848" y="42" width="13" height="13" rx="2.5" fill="#116329"/>
 <rect x="848" y="58" width="13" height="13" rx="2.5" fill="#eff2f5"/>
-<rect class="cell c2" x="848" y="58" width="13" height="13" rx="2.5" fill="#4ac26b"/>
+<rect class="cell c2" x="848" y="58" width="13" height="13" rx="2.5" fill="#2da44e"/>
 <g class="hid b0"><g class="tick"><circle cx="54.5" cy="81.5" r="5.6" fill="#24292f" stroke="#f0f6fc" stroke-width="1"/><path d="M57.5 76.5q3-4 5-1" stroke="#d29922" stroke-width="1.6" fill="none"/><circle cx="62.5" cy="75.5" r="1.8" fill="#ff7b2e"/></g></g>
 <g class="hid x0"><path d="M-31.5 80.5H140.5M54.5 -5.5V166.5" stroke="#ff7b1c" stroke-width="11" stroke-linecap="round"/><path d="M-31.5 80.5H140.5M54.5 -5.5V166.5" stroke="#ffc94d" stroke-width="7" stroke-linecap="round"/><path d="M-31.5 80.5H140.5M54.5 -5.5V166.5" stroke="#fffbe6" stroke-width="3" stroke-linecap="round"/><circle cx="54.5" cy="80.5" r="9" fill="#fffbe6"/></g>
 <g class="hid b1"><g class="tick"><circle cx="822.5" cy="33.5" r="5.6" fill="#24292f" stroke="#f0f6fc" stroke-width="1"/><path d="M825.5 28.5q3-4 5-1" stroke="#d29922" stroke-width="1.6" fill="none"/><circle cx="830.5" cy="27.5" r="1.8" fill="#ff7b2e"/></g></g>
