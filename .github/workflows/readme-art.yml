@@ -2,7 +2,8 @@ name: README art
 
 on:
   schedule:
-    - cron: '17 3 * * *'
+    # Hourly, so day and night follow Eindhoven. It only commits when the picture changed.
+    - cron: '17 * * * *'
   workflow_dispatch:
   issues:
     types: [opened]

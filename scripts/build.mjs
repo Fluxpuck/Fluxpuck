@@ -19,8 +19,9 @@ if (GUEST) {
   guests = [...guests.filter((g) => g !== GUEST), GUEST];
   writeFileSync('guests.json', JSON.stringify(guests, null, 2) + '\n');
 }
+const now = new Date();
 mkdirSync('assets', { recursive: true });
 for (const theme of ['dark', 'light']) {
-  writeFileSync(`assets/tree-${theme}.svg`, renderTree({ days, guests, theme }));
+  writeFileSync(`assets/tree-${theme}.svg`, renderTree({ days, guests, theme, now }));
   writeFileSync(`assets/bombs-${theme}.svg`, renderBombs({ days, theme }));
 }

@@ -7,6 +7,28 @@ const CW = 8, CH = 13, W = 880, H = 640, GROUND = 572;
 
 export const seasonOf = (date) => ['winter', 'spring', 'summer', 'autumn'][Math.floor((+date.slice(5, 7) % 12) / 3)];
 
+const EINDHOVEN = { lat: 51.44, lon: 5.48 };
+const rad = (d) => (d * Math.PI) / 180, sin = (d) => Math.sin(rad(d)), cos = (d) => Math.cos(rad(d));
+const j2000 = (now) => now / 864e5 - 10957.5;
+
+// Height of the sun in degrees, and whether it is still climbing.
+export function sunAt(now, { lat, lon } = EINDHOVEN) {
+  const d = j2000(now), g = 357.529 + 0.98560028 * d, l = 280.459 + 0.98564736 * d + 1.915 * sin(g) + 0.02 * sin(2 * g), e = 23.439;
+  const ra = Math.atan2(cos(e) * sin(l), cos(l)) * (180 / Math.PI), dec = Math.asin(sin(e) * sin(l)) * (180 / Math.PI);
+  const hour = 280.46062 + 360.98564737 * d + lon - ra;
+  return { height: Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour)) * (180 / Math.PI), rising: sin(hour) < 0 };
+}
+export function skyOf(now) {
+  const { height, rising } = sunAt(now);
+  return height > 4 ? 'day' : height < -6 ? 'night' : rising ? 'dawn' : 'dusk';
+}
+// 0 = new moon, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter (Meeus, Astronomical Algorithms, ch. 48)
+export function moonPhase(now) {
+  const d = j2000(now), D = 297.8502 + 12.19074912 * d, M = 357.5291 + 0.98560028 * d, m = 134.9634 + 13.06499295 * d;
+  const angle = D + 6.289 * sin(m) - 2.1 * sin(M) + 1.274 * sin(2 * D - m) + 0.658 * sin(2 * D) + 0.214 * sin(2 * m) + 0.11 * sin(D);
+  return (((angle / 360) % 1) + 1) % 1;
+}
+
 // [highlight, light, mid, shadow]
 const LEAVES = {
   dark: {
@@ -161,7 +183,7 @@ const weeksOf = (days) => {
   return weeks;
 };
 
-export function renderTree({ days, guests = [], theme = 'dark', season }) {
+export function renderTree({ days, guests = [], theme = 'dark', season, now = new Date(days.at(-1).date + 'T12:00Z'), sky = skyOf(now) }) {
   const today = days.at(-1).date;
   season ??= seasonOf(today);
   const ui = UI[theme], leaf = LEAVES[theme][season], rand = rng(20), xmas = season === 'winter' && (today.slice(5, 7) === '12');
@@ -203,6 +225,8 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
     }
   }
   for (const t of [...spots].sort((a, b) => b.count - a.count)) {
+    // Own random stream per week, so a new push only changes its own clump.
+    const rand = rng(Math.imul(t.i + 1, 2654435761) >>> 0);
     const R = 15 + 3.3 * Math.sqrt(t.count);
     for (let c = Math.floor((t.x - R * 1.4) / CW); c <= (t.x + R * 1.4) / CW; c++)
       for (let r = Math.floor((t.y - R) / CH); r <= (t.y + R) / CH; r++) {
@@ -221,18 +245,43 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
   [...'FLUX'].forEach((ch, i) => wood.set(key(55, 37 + i), { c: 55, r: 37 + i, d: 0, ch, s: 'F' }));
 
   const cells = [...canopy.values()], out = [];
-  const bulbs = xmas ? cells.filter(() => rand() < 0.055) : [];
+  const bulbs = xmas ? cells.filter((c) => ((c.c * 73 + c.r * 151) % 18) === 0) : [];
   bulbs.forEach((b) => { b.ch = 'O'; b.s = 'B'; });
 
-  // Sky
-  for (let i = 0; theme === 'dark' && i < 46; i++) {
-    const c = Math.floor(rand() * 108) + 1, r = Math.floor(rand() * 26) + 2;
-    if (!canopy.has(key(c, r))) out.push(glyphs([{ ch: '.+*.'[i % 4], x: c * CW, y: r * CH }], ui.dim, `tw t${i % 5}`));
-  }
-  if (theme === 'dark') out.push(block(['   _..._  ', " .::'   `.", ':::       :', ':::       :', "`::.     .'", "  `':..-'"], 770, 44, ui.sky));
-  else {
-    out.push(block(['    \\ | /  ', "   .-'''-. ", '-- |     | --', "   '-...-' ", '    / | \\  '], 756, 44, ui.sky));
-    [[20, 60, 38], [560, 34, 52]].forEach(([x, y, t]) => out.push(`<g class="cloud" style="animation-duration:${t}s">${block(['     .--.', '  .-(    ).', ' (___.__)__)'], x, y, ui.dim)}</g>`));
+  // Sky: the time of day in Eindhoven. Colours still follow the visitor's theme, since the page shows through.
+  {
+    const rand = rng(77), dark = theme === 'dark';
+    if (sky === 'night') {
+      for (let i = 0; i < 52; i++) {
+        const c = Math.floor(rand() * 108) + 1, r = Math.floor(rand() * 26) + 2;
+        if (!canopy.has(key(c, r)) && !(c > 92 && r < 11)) out.push(glyphs([{ ch: '.+*.'[i % 4], x: c * CW, y: r * CH }], ui.dim, `tw t${i % 5}`));
+      }
+      // Fixed at 22:00 UTC so the shape changes once a day.
+      const p = moonPhase(new Date(now).setUTCHours(22, 0, 0, 0)), moon = canvas();
+      const [lit, crater, shade] = dark ? ['#f7e9b0', '#cdb873', '#3b4252'] : ['#c79a1b', '#94700f', '#cdd5de'];
+      moon.disc(808, 82, 42, 42, (dx, dy) => {
+        const edge = Math.cos(2 * Math.PI * p) * Math.sqrt(1 - dy * dy);
+        if (!(p < 0.5 ? dx > edge : dx < -edge)) return shade;
+        return [[-0.35, -0.3, 0.24], [0.3, 0.1, 0.2], [-0.2, 0.45, 0.18], [0.35, -0.5, 0.13]].some(([x, y, q]) => Math.hypot(dx - x, dy - y) < q) ? crater : lit;
+      }, '@@@');
+      out.push(moon.svg());
+    } else {
+      const low = sky !== 'day', cloud = low ? (dark ? '#e58fb1' : '#c2557f') : ui.dim;
+      if (low) {
+        const glow = canvas(), sun = canvas(), hues = dark ? ['#ff9d3c', '#f0704a', '#c2527a', '#7a4a94'] : ['#f08a1d', '#e2603a', '#c65a86', '#b79ad0'];
+        for (let row = 0; row < 30; row++) for (let x = 6; x < W - 6; x += FW) if (rand() < 0.42 * (1 - row / 30) ** 1.5) glow.put(x, GROUND - row * FH, '.:-~'[Math.floor(rand() * 4)], hues[Math.min(3, Math.floor(row / 7))]);
+        const sx = sky === 'dawn' ? 345 : 565;
+// Half a disc: the rest is behind the horizon.
+        for (let c = -10; c <= 10; c++) for (let q = 0; q < 7; q++) if ((c * FW) ** 2 + (q * FH) ** 2 <= 44 ** 2) sun.put(sx + c * FW, GROUND + 3 - q * FH, '@', ['#ff8f1f', '#ffb52e', '#ffd45e'][Math.min(2, Math.floor(q / 2.4))]);
+        out.push(glow.svg(), `<g class="warm">${sun.svg()}</g>`);
+      } else {
+        const sun = canvas(), rays = canvas(), tone = dark ? ['#fff0a8', '#ffd23f', '#f0a81f'] : ['#ffcf3d', '#f5b014', '#db8a06'];
+        sun.disc(808, 82, 31, 31, tone, '@@@');
+        for (let k = 0; k < 12; k++) for (const q of [41, 48, 55]) rays.put(808 + Math.cos((k * Math.PI) / 6) * q, 82 + Math.sin((k * Math.PI) / 6) * q, '*', tone[1]);
+        out.push(sun.svg(), `<g class="warm rays">${rays.svg()}</g>`);
+      }
+      [[20, 60, 38], [560, 34, 52]].forEach(([x, y, t]) => out.push(`<g class="cloud" style="animation-duration:${t}s">${block(['     .--.', '  .-(    ).', ' (___.__)__)'], x, y, cloud)}</g>`));
+    }
   }
 
   // Wood grows from the ground up, then each week pops into leaf.
@@ -253,7 +302,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
     out.push(`<g class="wood" style="animation-delay:4.4s">${block(['\\|/', '-*-', '/|\\'], top.x - CW, Math.max(16, top.y - CH * 2), ui.sky, 'b tw t1')}</g>`);
   }
   const ox = owl.c * CW, oy = owl.r * CH;
-  out.push(`<g class="wood" style="animation-delay:3.4s">${block(['{o,o}'], ox, oy, ui.ink, 'b open')}${block(['{-,-}'], ox, oy, ui.ink, 'b shut')}${block(['/)__)', ' " " '], ox, oy + CH, ui.wood[0], 'b')}</g>`);
+  out.push(`<g class="wood" style="animation-delay:3.4s">${block([sky === 'day' ? '{-,-}' : '{o,o}'], ox, oy, ui.ink, 'b open')}${block([sky === 'day' ? '{o,-}' : '{-,-}'], ox, oy, ui.ink, 'b shut')}${sky === 'day' ? [0, 1, 2].map((n) => `<text class="b zz" fill="${ui.ink}" x="${ox + 14}" y="${oy - 14}" style="animation-delay:${n * 1.2}s">${n ? 'z' : 'Z'}</text>`).join('') : ''}${block(['/)__)', ' " " '], ox, oy + CH, ui.wood[0], 'b')}</g>`);
 
   // Ground
   const turf = season === 'winter' ? '~.:*~-.' : `"',wvw"`;
@@ -288,7 +337,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
   const caption = `${total.toLocaleString('en-US')} contributions this year. Each clump of leaves is one week, oldest on the left.`;
   out.push(`<text class="cap" fill="${ui.dim}" x="${W / 2}" y="${H - 14}" text-anchor="middle">${caption}</text>`);
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="An ASCII ${season} tree grown from ${total} GitHub contributions">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="An ASCII ${season} tree by ${sky}, grown from ${total} GitHub contributions">
 <style>text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}.name{font-size:11px}.f{font-size:7.5px;font-weight:700;stroke-width:.55px}
 .wood{animation:in .5s both}.pop{transform-box:fill-box;transform-origin:50% 80%;animation:pop .7s cubic-bezier(.3,1.5,.5,1) both}.sway{animation:sway 4s ease-in-out infinite alternate}
 .tw{animation:tw 2.4s ease-in-out infinite}.t1{animation-delay:-.5s}.t2{animation-delay:-1s}.t3{animation-delay:-1.5s}.t4{animation-delay:-2s}
@@ -306,6 +355,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 .beak{opacity:0;animation:beak ${SLOT}s step-end ${ARRIVE}s infinite}.hush{animation:hush ${SLOT}s step-end ${ARRIVE}s infinite}
 .flap{opacity:0;animation:up .2s step-end 15,flap ${CYCLE}s step-end ${ARRIVE}s infinite}.rest{animation:down .2s step-end 15,rest ${CYCLE}s step-end ${ARRIVE}s infinite}
 
+.zz{opacity:0;animation:zz 3.6s ease-out infinite}.warm{animation:warm 4s ease-in-out infinite alternate}@keyframes zz{0%{opacity:0}20%{opacity:1}to{opacity:0;transform:translate(-26px,-46px)}}@keyframes warm{to{opacity:.8}}.rays{animation:rays 2.4s ease-in-out infinite alternate}@keyframes rays{from{opacity:.45}}
 .scene{animation:in .8s 2.4s both}.wind,.wave,.flit,.spin{transform-box:fill-box}.wind{transform-origin:50% 100%;animation:wind 2.6s ease-in-out infinite alternate}
 .wave{transform-origin:0 100%;animation:wave 4.5s ease-in-out infinite}.flit{transform-origin:center;animation:flit .22s ease-in-out infinite alternate}.roam{animation:roam 14s ease-in-out infinite}
 .bounce{animation:bounce .9s cubic-bezier(.2,.6,.4,1) infinite alternate}.spin{transform-origin:center;animation:spin 5s linear infinite}.glow{animation:glow 1.7s ease-in-out infinite}
