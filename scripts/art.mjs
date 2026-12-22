@@ -11,17 +11,15 @@ const EINDHOVEN = { lat: 51.44, lon: 5.48 };
 const rad = (d) => (d * Math.PI) / 180, sin = (d) => Math.sin(rad(d)), cos = (d) => Math.cos(rad(d));
 const j2000 = (now) => now / 864e5 - 10957.5;
 
-// Height of the sun in degrees, and whether it is still climbing.
+// Height of the sun in degrees.
 export function sunAt(now, { lat, lon } = EINDHOVEN) {
   const d = j2000(now), g = 357.529 + 0.98560028 * d, l = 280.459 + 0.98564736 * d + 1.915 * sin(g) + 0.02 * sin(2 * g), e = 23.439;
   const ra = Math.atan2(cos(e) * sin(l), cos(l)) * (180 / Math.PI), dec = Math.asin(sin(e) * sin(l)) * (180 / Math.PI);
   const hour = 280.46062 + 360.98564737 * d + lon - ra;
-  return { height: Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour)) * (180 / Math.PI), rising: sin(hour) < 0 };
+  return Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(hour)) * (180 / Math.PI);
 }
-export function skyOf(now) {
-  const { height, rising } = sunAt(now);
-  return height > 4 ? 'day' : height < -6 ? 'night' : rising ? 'dawn' : 'dusk';
-}
+// The sun is up once its top edge clears the horizon.
+export const skyOf = (now) => (sunAt(now) > -0.83 ? 'day' : 'night');
 // 0 = new moon, 0.25 = first quarter, 0.5 = full, 0.75 = last quarter (Meeus, Astronomical Algorithms, ch. 48)
 export function moonPhase(now) {
   const d = j2000(now), D = 297.8502 + 12.19074912 * d, M = 357.5291 + 0.98560028 * d, m = 134.9634 + 13.06499295 * d;
@@ -248,7 +246,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season, now = ne
   const bulbs = xmas ? cells.filter((c) => ((c.c * 73 + c.r * 151) % 18) === 0) : [];
   bulbs.forEach((b) => { b.ch = 'O'; b.s = 'B'; });
 
-  // Sky: the time of day in Eindhoven. Colours still follow the visitor's theme, since the page shows through.
+  // Sky: sun or moon, whichever fits the time in Eindhoven. Colours still follow the visitor's theme, since the page shows through.
   {
     const rand = rng(77), dark = theme === 'dark';
     if (sky === 'night') {
@@ -266,21 +264,10 @@ export function renderTree({ days, guests = [], theme = 'dark', season, now = ne
       }, '@@@');
       out.push(moon.svg());
     } else {
-      const low = sky !== 'day', cloud = low ? (dark ? '#e58fb1' : '#c2557f') : ui.dim;
-      if (low) {
-        const glow = canvas(), sun = canvas(), hues = dark ? ['#ff9d3c', '#f0704a', '#c2527a', '#7a4a94'] : ['#f08a1d', '#e2603a', '#c65a86', '#b79ad0'];
-        for (let row = 0; row < 30; row++) for (let x = 6; x < W - 6; x += FW) if (rand() < 0.42 * (1 - row / 30) ** 1.5) glow.put(x, GROUND - row * FH, '.:-~'[Math.floor(rand() * 4)], hues[Math.min(3, Math.floor(row / 7))]);
-        const sx = sky === 'dawn' ? 345 : 565;
-// Half a disc: the rest is behind the horizon.
-        for (let c = -10; c <= 10; c++) for (let q = 0; q < 7; q++) if ((c * FW) ** 2 + (q * FH) ** 2 <= 44 ** 2) sun.put(sx + c * FW, GROUND + 3 - q * FH, '@', ['#ff8f1f', '#ffb52e', '#ffd45e'][Math.min(2, Math.floor(q / 2.4))]);
-        out.push(glow.svg(), `<g class="warm">${sun.svg()}</g>`);
-      } else {
-        const sun = canvas(), rays = canvas(), tone = dark ? ['#fff0a8', '#ffd23f', '#f0a81f'] : ['#ffcf3d', '#f5b014', '#db8a06'];
-        sun.disc(808, 82, 31, 31, tone, '@@@');
-        for (let k = 0; k < 12; k++) for (const q of [41, 48, 55]) rays.put(808 + Math.cos((k * Math.PI) / 6) * q, 82 + Math.sin((k * Math.PI) / 6) * q, '*', tone[1]);
-        out.push(sun.svg(), `<g class="warm rays">${rays.svg()}</g>`);
-      }
-      [[20, 60, 38], [560, 34, 52]].forEach(([x, y, t]) => out.push(`<g class="cloud" style="animation-duration:${t}s">${block(['     .--.', '  .-(    ).', ' (___.__)__)'], x, y, cloud)}</g>`));
+      const sun = canvas(), rays = canvas(), tone = dark ? ['#fff0a8', '#ffd23f', '#f0a81f'] : ['#ffcf3d', '#f5b014', '#db8a06'];
+      sun.disc(808, 82, 31, 31, tone, '@@@');
+      for (let k = 0; k < 12; k++) for (const q of [41, 48, 55]) rays.put(808 + Math.cos((k * Math.PI) / 6) * q, 82 + Math.sin((k * Math.PI) / 6) * q, '*', tone[1]);
+      out.push(sun.svg(), `<g class="rays">${rays.svg()}</g>`);
     }
   }
 
@@ -343,11 +330,11 @@ export function renderTree({ days, guests = [], theme = 'dark', season, now = ne
 .tw{animation:tw 2.4s ease-in-out infinite}.t1{animation-delay:-.5s}.t2{animation-delay:-1s}.t3{animation-delay:-1.5s}.t4{animation-delay:-2s}
 .shut{opacity:0;animation:shut 5s step-end infinite}.open{animation:open 5s step-end infinite}
 .fall{animation:fall 9s linear infinite}
-.land{animation:land 2.2s cubic-bezier(.2,.8,.3,1) 4.5s both}.peck{animation:peck 4s ease-in-out infinite}.cloud{animation:cloud 40s ease-in-out infinite alternate}
+.land{animation:land 2.2s cubic-bezier(.2,.8,.3,1) 4.5s both}.peck{animation:peck 4s ease-in-out infinite}
 @keyframes in{from{opacity:0}}@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes sway{from{transform:translate(-2.5px,.6px)}to{transform:translate(3px,-.6px)}}
 @keyframes tw{50%{opacity:.4}}@keyframes shut{0%,92%{opacity:0}93%{opacity:1}97%{opacity:0}}@keyframes open{0%,92%{opacity:1}93%{opacity:0}97%{opacity:1}}
 @keyframes fall{25%{transform:translate(14px,150px)}50%{transform:translate(-8px,300px)}75%{transform:translate(18px,450px)}to{transform:translate(0,590px)}}
-@keyframes land{from{transform:translate(-300px,-260px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
+@keyframes land{from{transform:translate(-300px,-260px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}
 
 .say{transform-box:fill-box;transform-origin:0 60%;animation:pop .45s cubic-bezier(.3,1.5,.5,1) 4s both}
 .shout{opacity:0;transform-box:fill-box;transform-origin:30% 100%;animation:shout ${CYCLE}s infinite}.face{transform-box:fill-box;transform-origin:center;animation:turn ${ARRIVE - 0.2}s step-end,face ${CYCLE}s step-end ${ARRIVE}s infinite}
@@ -355,7 +342,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season, now = ne
 .beak{opacity:0;animation:beak ${SLOT}s step-end ${ARRIVE}s infinite}.hush{animation:hush ${SLOT}s step-end ${ARRIVE}s infinite}
 .flap{opacity:0;animation:up .2s step-end 15,flap ${CYCLE}s step-end ${ARRIVE}s infinite}.rest{animation:down .2s step-end 15,rest ${CYCLE}s step-end ${ARRIVE}s infinite}
 
-.zz{opacity:0;animation:zz 3.6s ease-out infinite}.warm{animation:warm 4s ease-in-out infinite alternate}@keyframes zz{0%{opacity:0}20%{opacity:1}to{opacity:0;transform:translate(-26px,-46px)}}@keyframes warm{to{opacity:.8}}.rays{animation:rays 2.4s ease-in-out infinite alternate}@keyframes rays{from{opacity:.45}}
+.zz{opacity:0;animation:zz 3.6s ease-out infinite}@keyframes zz{0%{opacity:0}20%{opacity:1}to{opacity:0;transform:translate(-26px,-46px)}}.rays{animation:rays 2.4s ease-in-out infinite alternate}@keyframes rays{from{opacity:.45}}
 .scene{animation:in .8s 2.4s both}.wind,.wave,.flit,.spin{transform-box:fill-box}.wind{transform-origin:50% 100%;animation:wind 2.6s ease-in-out infinite alternate}
 .wave{transform-origin:0 100%;animation:wave 4.5s ease-in-out infinite}.flit{transform-origin:center;animation:flit .22s ease-in-out infinite alternate}.roam{animation:roam 14s ease-in-out infinite}
 .bounce{animation:bounce .9s cubic-bezier(.2,.6,.4,1) infinite alternate}.spin{transform-origin:center;animation:spin 5s linear infinite}.glow{animation:glow 1.7s ease-in-out infinite}

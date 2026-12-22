@@ -14,7 +14,7 @@ test('output has no broken values in any season', () => {
   for (const f of [() => 0, (i) => i % 90])
     for (const theme of ['dark', 'light']) {
       for (const season of ['winter', 'spring', 'summer', 'autumn'])
-        for (const sky of ['night', 'dawn', 'day', 'dusk']) assert.doesNotMatch(renderTree({ days: make(f), theme, season, sky }), /NaN|undefined|Infinity/);
+        for (const sky of ['night', 'day']) assert.doesNotMatch(renderTree({ days: make(f), theme, season, sky }), /NaN|undefined|Infinity/);
       assert.doesNotMatch(renderBombs({ days: make(f), theme }), /NaN|undefined|Infinity/);
     }
 });
@@ -30,12 +30,8 @@ test('moon matches known new and full moons', () => {
 });
 test('sun rises and sets when it should in Eindhoven', () => {
   // The horizon is -0.83 degrees; a quarter of an hour moves the sun about 2 degrees.
-  for (const [iso, rising] of [['2026-12-22T07:46Z', true], ['2026-12-22T15:31Z', false], ['2026-06-21T03:22Z', true], ['2026-06-21T20:01Z', false]]) {
-    const sun = sunAt(new Date(iso));
-    assert.ok(Math.abs(sun.height + 0.83) < 1.2, `${iso} ${sun.height}`);
-    assert.equal(sun.rising, rising);
-  }
-  assert.deepEqual(['T02:00Z', 'T07:45Z', 'T12:00Z', 'T15:45Z'].map((t) => skyOf(new Date('2026-12-22' + t))), ['night', 'dawn', 'day', 'dusk']);
+  for (const iso of ['2026-12-22T07:46Z', '2026-12-22T15:31Z', '2026-06-21T03:22Z', '2026-06-21T20:01Z']) assert.ok(Math.abs(sunAt(new Date(iso)) + 0.83) < 1.2, iso);
+  assert.deepEqual(['T02:00Z', 'T12:00Z', 'T16:00Z'].map((t) => skyOf(new Date('2026-12-22' + t))), ['night', 'day', 'night']);
 });
 test('a new push leaves the other weeks alone', () => {
   const a = make((i) => i % 7), b = a.map((d, i) => (i === 366 ? { ...d, count: d.count + 3 } : d));
