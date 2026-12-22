@@ -9,7 +9,13 @@
 
 I build Discord bots, web apps and the occasional browser game from Eindhoven.
 
-My main thing is **[Sero](https://sero-bot.com)**: a free Discord bot in 900+ servers. It started as a bot that looked up Dutch train times, and kind of got out of hand. [Add it to your server](https://discord.com/discovery/applications/553561246339956766)!
+### Got a Discord server? Try Sero!
+
+**[Sero](https://sero-bot.com)** is my free Discord bot: levels, rank cards, moderation and support tickets, all in one (plus a daily Wordle, because why not). It's already in 900+ servers with 300K+ members, and every core feature is free.
+
+It started as a bot that looked up Dutch train times. Kind of got out of hand.
+
+**[Add Sero to your server](https://discord.com/discovery/applications/553561246339956766)** or [see what it can do](https://sero-bot.com)
 
 ### Meanwhile, in my contribution graph
 
@@ -20,13 +26,13 @@ My main thing is **[Sero](https://sero-bot.com)**: a free Discord bot in 900+ se
   </picture>
 </a>
 
-The robots escaped from **[Bomb Blast Arena](https://github.com/Fluxpuck/bomb-blast-arena)**, my browser game. The busier my day was, the bigger the boom.
+<sub>These two escaped from **[Bomb Blast Arena](https://github.com/Fluxpuck/bomb-blast-arena)**, my own browser game. The busier my day was, the bigger the boom! Wanna play? Take on up to 3 bots, or blow up your friends online (it works as a Discord Activity too). It's open source, so [grab it here](https://github.com/Fluxpuck/bomb-blast-arena) and leave a star if you like it!</sub>
 
 <details>
 <summary>How does this work?</summary>
 <br />
 
-GitHub doesn't run scripts in a README, but it does play animated SVGs. So every night [a small script](scripts/art.mjs) reads my contributions and draws everything again. No libraries, just text and CSS.
+You can't run scripts in a README, but animated SVGs do play. So every night [a small script](scripts/art.mjs) looks at my contributions and draws everything again (no libraries, just text and CSS).
 
 - The tree follows the seasons (it has lights in December)
 - Day or night depends on your GitHub theme
