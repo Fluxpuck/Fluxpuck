@@ -59,6 +59,26 @@ const balloon = (lines, x, y, w, lh, tail, size) =>
   `<path d="${tail}" fill="#fff" stroke="#afb8c1" stroke-linejoin="round"/><rect x="${x}" y="${y}" width="${w}" height="${lines.length * lh + 14}" rx="9" fill="#fff" stroke="#afb8c1"/><path d="${tail}" fill="#fff"/>` +
   lines.map((l, i) => `<text style="font-size:${size}px" fill="#1f2328" x="${x + 10}" y="${y + 6 + lh * (i + 0.8)}">${esc(l)}</text>`).join('');
 
+// Birds use a finer grid than the tree, so they get a real body. Facing right; one colour per kind of glyph.
+const BIRD = ['       ,@@@.  ', '      @@@ @@  ', '      @@@@@:  ', '=.  .@@@@::: ', ' ==@@@@@::::  ', "   '@@@@::'  ", '      | |    '];
+const WING = ['', '', '', '      %%', '    %%%%', '   %%%'];
+const WING_UP = [' %%', '  %%%', '   %%%%', '     %%%'];
+const FW = 4.3, FH = 6.4;
+const fine = (rows, x, y, paint, cls = '') => {
+  const by = {};
+  rows.forEach((l, r) => [...l].forEach((ch, c) => ch !== ' ' && (by[paint(ch)] ??= []).push({ ch, x: f1(x + c * FW), y: f1(y + r * FH) })));
+  return Object.entries(by).map(([fill, cells]) => glyphs(cells, fill, 'f ' + cls).replace('fill=', `stroke="${fill}" fill=`)).join('');
+};
+const COATS = { red: ['#e5383b', '#ffb4a2', '#9d1c20'], green: ['#3fb950', '#d2f5b0', '#1f7a37'], blue: ['#4c9df3', '#cfe8ff', '#1f5fae'], gold: ['#e3a812', '#fff0b3', '#a06a00'], pink: ['#ec6fae', '#ffd9ec', '#a8326f'] };
+const bird = (x, y, coat, theme, live) => {
+  const [body, belly, wing] = COATS[coat], paint = (ch) => (ch === ':' ? (theme === 'dark' ? belly : body + '88') : ch === '|' ? '#d98324' : ch === '%' || ch === '=' ? wing : body);
+  const one = (ch, c, r, fill, cls = '') => fine([ch], x + c * FW, y + r * FH, () => fill, cls);
+  const eye = theme === 'dark' ? '#ffffff' : '#1f2328', beak = '#f2a71b';
+  if (!live) return fine(BIRD, x, y, paint) + fine(WING, x, y, paint) + one('o', 9, 1, eye) + one('>', 12, 1, beak);
+  return fine(BIRD, x, y, paint) + one('o', 9, 1, eye, 'open') + one('-', 9, 1, eye, 'shut') + one('<', 12, 1, beak, 'beak') + one('>', 12, 1, beak, 'hush') +
+    `<g class="rest">${fine(WING, x, y, paint)}</g><g class="flap">${fine(WING_UP, x, y, paint)}</g>`;
+};
+
 const weeksOf = (days) => {
   const weeks = [];
   days.forEach((d, i) => (weeks[Math.floor(i / 7)] ??= []).push(d));
@@ -167,12 +187,13 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 
   // Visitors: the newest one flies in. The red bird keeps the first spot.
   const birds = guests.filter((g) => GUEST.test(g)).slice(-4);
-  const fx = 640, fy = GROUND - 3 * CH, rail = '=|' + '====|'.repeat(5) + '==', posts = ' |' + '    |'.repeat(5);
+  const fx = 16, fy = GROUND - 3 * CH, rail = '=|' + '====|'.repeat(6) + '==', posts = ' |' + '    |'.repeat(6);
+  const perch = (n) => fx + n * 54, top = fy - 7 - 6 * FH;
   out.push(block([rail, posts, rail, posts], fx, fy, ui.wood[1]));
   birds.forEach((g, i) => {
-    const x = fx + 52 + i * 44, y = fy - CH, last = i === birds.length - 1;
+    const x = perch(i + 1), last = i === birds.length - 1, nx = x + 36, ny = top - 8;
     const name = g.length > 14 ? g.slice(0, 13) + '~' : g;
-    out.push(`<g class="${last ? 'land' : 'peck'}"${last ? '' : ` style="animation-delay:${i * 1.3}s"`}>${block(['(o>', '//\\'], x, y - CH, LIGHTS[1 + ((g.length + i) % 4)], 'b')}<text class="name" fill="${ui.ink}" x="${x + 4}" y="${y - CH * 2}" transform="rotate(-38 ${x + 4} ${y - CH * 2})">${esc(name)}</text></g>`);
+    out.push(`<g class="${last ? 'land' : 'peck'}"${last ? '' : ` style="animation-delay:${i * 1.3}s"`}>${bird(x, top, ['green', 'blue', 'gold', 'pink'][guests.indexOf(g) % 4], theme)}<text class="name" fill="${ui.ink}" x="${nx}" y="${ny}" transform="rotate(-38 ${nx} ${ny})">${esc(name)}</text></g>`);
   });
 
   // Weather
@@ -182,18 +203,15 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
   }
   // Speech balloons go last so the weather never crosses the text.
   out.push(`<g class="say">${balloon(OWL, 500, 366, 168, 15, 'M502 396l-36 8 36 6z', 13)}</g>`);
-  const bx = fx + 4, by = fy - CH * 3, red = theme === 'dark' ? '#ff5c5c' : '#d1242f';
   SHOUTS.forEach((lines, i) => {
-    const h = lines.length * 13 + 14, y = 500 - h;
-    out.push(`<g class="shout${i ? '' : ' q0'}" style="animation-delay:${ARRIVE + i * SLOT}s">${balloon(lines, 494, y, 134, 13, 'M626 482l15 15-15-5z', 11)}</g>`);
+    out.push(`<g class="shout${i ? '' : ' q0'}" style="animation-delay:${ARRIVE + i * SLOT}s">${balloon(lines, 16, 436 - (lines.length * 13 + 14), 136, 13, 'M42 435l14 34 4-34z', 11)}</g>`);
   });
-  const put = (ch, col, row, cls = '') => block([ch], bx + col * CW, by + row * CH, red, 'b ' + cls);
-  out.push(`<g class="lap"><g class="arrive"><g class="chirp"><g class="face">${put(',,', 1, 0)}${put('<', 0, 1, 'beak')}${put('-', 0, 1, 'hush')}${put('o', 1, 1, 'open')}${put('-', 1, 1, 'shut')}${put(')', 2, 1)}<g class="rest">${put('/\\\\', 0, 2)}</g><g class="flap">${put('\\\\/', 0, 2)}</g></g></g></g></g>`);
+  out.push(`<g class="lap"><g class="arrive"><g class="chirp"><g class="face">${bird(perch(0), top, 'red', theme, true)}</g></g></g></g>`);
   const caption = `${total.toLocaleString('en-US')} contributions this year. Each clump of leaves is one week, oldest on the left.`;
   out.push(`<text class="cap" fill="${ui.dim}" x="${W / 2}" y="${H - 14}" text-anchor="middle">${caption}</text>`);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="An ASCII ${season} tree grown from ${total} GitHub contributions">
-<style>text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}.name{font-size:11px}
+<style>text{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}.b{font-weight:700}.name{font-size:11px}.f{font-size:7.5px;font-weight:700;stroke-width:.55px}
 .wood{animation:in .5s both}.pop{transform-box:fill-box;transform-origin:50% 80%;animation:pop .7s cubic-bezier(.3,1.5,.5,1) both}.sway{animation:sway 4s ease-in-out infinite alternate}
 .tw{animation:tw 2.4s ease-in-out infinite}.t1{animation-delay:-.5s}.t2{animation-delay:-1s}.t3{animation-delay:-1.5s}.t4{animation-delay:-2s}
 .shut{opacity:0;animation:shut 5s step-end infinite}.open{animation:open 5s step-end infinite}
@@ -202,19 +220,19 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 @keyframes in{from{opacity:0}}@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes sway{from{transform:translate(-2.5px,.6px)}to{transform:translate(3px,-.6px)}}
 @keyframes tw{50%{opacity:.4}}@keyframes shut{0%,92%{opacity:0}93%{opacity:1}97%{opacity:0}}@keyframes open{0%,92%{opacity:1}93%{opacity:0}97%{opacity:1}}
 @keyframes fall{25%{transform:translate(14px,150px)}50%{transform:translate(-8px,300px)}75%{transform:translate(18px,450px)}to{transform:translate(0,590px)}}
-@keyframes land{from{transform:translate(220px,-420px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
+@keyframes land{from{transform:translate(-300px,-260px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
 
 .say{transform-box:fill-box;transform-origin:0 60%;animation:pop .45s cubic-bezier(.3,1.5,.5,1) 4s both}
-.shout{opacity:0;transform-box:fill-box;transform-origin:100% 70%;animation:shout ${CYCLE}s infinite}.face{transform-box:fill-box;transform-origin:center;animation:face ${CYCLE}s step-end ${ARRIVE}s infinite}
+.shout{opacity:0;transform-box:fill-box;transform-origin:30% 100%;animation:shout ${CYCLE}s infinite}.face{transform-box:fill-box;transform-origin:center;animation:turn ${ARRIVE - 0.2}s step-end,face ${CYCLE}s step-end ${ARRIVE}s infinite}
 .arrive{animation:arrive ${ARRIVE - 0.2}s ease-out both}.chirp{animation:chirp ${SLOT}s ease-in-out ${ARRIVE}s infinite}.lap{animation:lap ${CYCLE}s ease-in-out ${ARRIVE}s infinite}
 .beak{opacity:0;animation:beak ${SLOT}s step-end ${ARRIVE}s infinite}.hush{animation:hush ${SLOT}s step-end ${ARRIVE}s infinite}
 .flap{opacity:0;animation:up .2s step-end 15,flap ${CYCLE}s step-end ${ARRIVE}s infinite}.rest{animation:down .2s step-end 15,rest ${CYCLE}s step-end ${ARRIVE}s infinite}
 @keyframes shout{0%{opacity:0;transform:scale(.5)}.8%{opacity:1;transform:scale(1.06)}1.3%,${(88 / SLOTS).toFixed(2)}%{opacity:1;transform:none}${(92 / SLOTS).toFixed(2)}%,to{opacity:0;transform:scale(.9)}}
-@keyframes arrive{0%{transform:translate(250px,-420px)}45%{transform:translate(90px,-190px)}70%{transform:translate(-50px,-70px)}88%{transform:translate(-6px,-22px)}}
+@keyframes arrive{0%{transform:translate(860px,-250px)}40%{transform:translate(430px,-60px)}72%{transform:translate(90px,-120px)}90%{transform:translate(6px,-26px)}}@keyframes turn{0%{transform:scaleX(-1)}76%{transform:none}}
 @keyframes chirp{0%,14%,28%,62%,72%,to{transform:none}7%{transform:translateY(-7px) rotate(-2deg)}21%{transform:translateY(-4px)}67%{transform:translateY(-3px)}}
 @keyframes beak{0%,10%,20%{opacity:1}5%,15%,28%,to{opacity:0}}@keyframes hush{0%,10%,20%{opacity:0}5%,15%,28%,to{opacity:1}}
-@keyframes lap{0%,${lapAt(0.08)},${lapAt(0.92)},to{transform:none}${lapAt(0.28)}{transform:translate(-70px,-60px)}${lapAt(0.45)}{transform:translate(-120px,-20px)}${lapAt(0.62)}{transform:translate(-60px,20px)}${lapAt(0.8)}{transform:translate(10px,-34px)}}
-@keyframes face{0%{transform:none}${lapAt(0.45)}{transform:scaleX(-1)}${lapAt(0.92)},to{transform:none}}
+@keyframes lap{0%,${lapAt(0.08)},${lapAt(0.92)},to{transform:none}${lapAt(0.28)}{transform:translate(110px,-50px)}${lapAt(0.46)}{transform:translate(250px,-90px)}${lapAt(0.66)}{transform:translate(120px,-150px)}${lapAt(0.82)}{transform:translate(4px,-60px)}}
+@keyframes face{0%{transform:none}${lapAt(0.46)}{transform:scaleX(-1)}${lapAt(0.82)},to{transform:none}}
 @keyframes up{0%{opacity:1}50%{opacity:0}}@keyframes down{0%{opacity:0}50%{opacity:1}}@keyframes flap{0%{opacity:0}${flaps(1, 0)}}@keyframes rest{0%{opacity:1}${flaps(0, 1)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.fall{opacity:0}.q0{opacity:1}}</style>
 ${out.join('\n')}
