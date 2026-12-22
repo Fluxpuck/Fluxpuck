@@ -144,8 +144,9 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
   const soil = [0, 1, 2].map(() => []);
   for (let c = 1; c < 109; c++) for (let r = 0; r < 2; r++) if (r === 0 || rand() < 0.45) soil[Math.floor(rand() * 3)].push({ ch: turf[Math.floor(rand() * 7)], x: c * CW, y: GROUND + CH * (r + 1) });
   soil.forEach((s, i) => out.push(glyphs(s, leaf[i + 1])));
-  out.push(block(['.-----------------.', '|                 |', '|                 |', '|                 |', "'------.-.--------'", '       | |', '       | |'], 32, GROUND - 6 * CH, ui.wood[0]));
-  out.push(block(["hey, I'm Mathijs", 'this tree grows', 'when I push code'], 48, GROUND - 5 * CH, ui.ink));
+  const sign = ['Hey, Mathijs here!', 'I push code and', 'this tree grows', '(no pressure...)'];
+  out.push(block([`.${'-'.repeat(20)}.`, ...sign.map(() => `|${' '.repeat(20)}|`), "'--------.--.--------'", '         |  |', '         |  |'], 24, GROUND - 7 * CH, ui.wood[0]));
+  out.push(block(sign, 40, GROUND - 6 * CH, ui.ink));
   out.push(`<g class="walk"><g class="hop">${block([' [o_o]', '/|___|\\', '  d b'], 0, GROUND - 2 * CH, ui.robot, 'b')}</g></g>`);
 
   // Visitors: the newest one flies in.
@@ -176,7 +177,7 @@ export function renderTree({ days, guests = [], theme = 'dark', season }) {
 @keyframes in{from{opacity:0}}@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes sway{from{transform:translate(-2.5px,.6px)}to{transform:translate(3px,-.6px)}}
 @keyframes tw{50%{opacity:.4}}@keyframes shut{0%,92%{opacity:0}93%{opacity:1}97%{opacity:0}}@keyframes open{0%,92%{opacity:1}93%{opacity:0}97%{opacity:1}}
 @keyframes fall{25%{transform:translate(14px,150px)}50%{transform:translate(-8px,300px)}75%{transform:translate(18px,450px)}to{transform:translate(0,590px)}}
-@keyframes walk{0%{transform:translateX(210px)}46%,50%{transform:translateX(335px)}96%,to{transform:translateX(210px)}}@keyframes hop{to{transform:translateY(-3px)}}
+@keyframes walk{0%{transform:translateX(216px)}46%,50%{transform:translateX(335px)}96%,to{transform:translateX(216px)}}@keyframes hop{to{transform:translateY(-3px)}}
 @keyframes land{from{transform:translate(220px,-420px)}}@keyframes peck{0%,80%,to{transform:none}88%{transform:translateY(-5px)}}@keyframes cloud{to{transform:translateX(70px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.fall{opacity:0}.walk{transform:translateX(230px)}}</style>
 ${out.join('\n')}
