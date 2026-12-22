@@ -7,7 +7,7 @@
   </a>
 </p>
 
-I made **[Sero](https://sero-bot.com)**, a Discord bot. It used to look up train times, now it runs in 900+ servers. [Add it to yours](https://discord.com/discovery/applications/553561246339956766)
+**Sero** is my main hobby project. It's a Discord bot running in 900+ servers. See more on [sero-bot.com](https://sero-bot.com) and [invite it to your server](https://discord.com/discovery/applications/553561246339956766)!
 
 <a href="https://github.com/Fluxpuck/bomb-blast-arena">
   <picture>
