@@ -707,6 +707,7 @@
 <rect x="848" y="90" width="13" height="13" rx="2.5" fill="#151b23"/>
 <rect class="cell c6" x="848" y="90" width="13" height="13" rx="2.5" fill="#56d364"/>
 <rect x="848" y="106" width="13" height="13" rx="2.5" fill="#151b23"/>
+<rect x="848" y="122" width="13" height="13" rx="2.5" fill="#151b23"/>
 <g class="hid b0"><g class="tick"><circle cx="54.5" cy="49.5" r="5.6" fill="#24292f" stroke="#f0f6fc" stroke-width="1"/><path d="M57.5 44.5q3-4 5-1" stroke="#d29922" stroke-width="1.6" fill="none"/><circle cx="62.5" cy="43.5" r="1.8" fill="#ff7b2e"/></g></g>
 <g class="hid x0"><path d="M-15.5 48.5H124.5M54.5 -21.5V118.5" stroke="#ff7b1c" stroke-width="11" stroke-linecap="round"/><path d="M-15.5 48.5H124.5M54.5 -21.5V118.5" stroke="#ffc94d" stroke-width="7" stroke-linecap="round"/><path d="M-15.5 48.5H124.5M54.5 -21.5V118.5" stroke="#fffbe6" stroke-width="3" stroke-linecap="round"/><circle cx="54.5" cy="48.5" r="9" fill="#fffbe6"/></g>
 <g class="hid b1"><g class="tick"><circle cx="854.5" cy="33.5" r="5.6" fill="#24292f" stroke="#f0f6fc" stroke-width="1"/><path d="M857.5 28.5q3-4 5-1" stroke="#d29922" stroke-width="1.6" fill="none"/><circle cx="862.5" cy="27.5" r="1.8" fill="#ff7b2e"/></g></g>
